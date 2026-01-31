@@ -1,4 +1,102 @@
-side)
+local SnowManUI = {}
+SnowManUI.__index = SnowManUI
+
+-- ===== Default Theme =====
+local Theme = {
+    Accent = Color3.fromRGB(170,220,255),
+    BG     = Color3.fromRGB(18,18,18),
+    Card   = Color3.fromRGB(28,28,28),
+    Text   = Color3.fromRGB(230,240,255)
+}
+
+-- ===== Services =====
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+
+-- ===== Config =====
+local Configs = {}
+
+-- ===== Window =====
+function SnowManUI:CreateWindow(cfg)
+    local self = setmetatable({}, SnowManUI)
+    local player = Players.LocalPlayer
+
+    self.ConfigName = cfg.ConfigName or "snowman_config"
+    Configs[self.ConfigName] = {}
+
+    -- GUI
+    local gui = Instance.new("ScreenGui", player.PlayerGui)
+    gui.ResetOnSpawn = false
+
+    local main = Instance.new("Frame", gui)
+    main.Size = UDim2.fromOffset(640,300)
+    main.Position = UDim2.fromScale(0.5,0.5)
+    main.AnchorPoint = Vector2.new(0.5,0.5)
+    main.BackgroundColor3 = Theme.BG
+    main.Active = true
+    main.Draggable = true
+    Instance.new("UICorner", main).CornerRadius = UDim.new(0,14)
+
+    local stroke = Instance.new("UIStroke", main)
+    stroke.Color = Theme.Accent
+
+    local title = Instance.new("TextLabel", main)
+    title.Size = UDim2.new(1,0,0,40)
+    title.BackgroundTransparency = 1
+    title.Text = cfg.Title or "SnowMan UI"
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 18
+    title.TextColor3 = Theme.Text
+
+    -- Sidebar
+    local side = Instance.new("Frame", main)
+    side.Position = UDim2.fromOffset(0,40)
+    side.Size = UDim2.fromOffset(150,260)
+    side.BackgroundColor3 = Theme.BG
+
+    local sideList = Instance.new("UIListLayout", side)
+    sideList.Padding = UDim.new(0,10)
+    sideList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    Instance.new("UIPadding", side).PaddingTop = UDim.new(0,12)
+
+    -- Content
+    local content = Instance.new("Frame", main)
+    content.Position = UDim2.fromOffset(170,52)
+    content.Size = UDim2.fromOffset(450,230)
+    content.BackgroundTransparency = 1
+
+    self._tabs = {}
+
+    -- ===== Theme =====
+    function self:SetTheme(newTheme)
+        for k,v in pairs(newTheme) do
+            if Theme[k] then
+                Theme[k] = v
+            end
+        end
+        stroke.Color = Theme.Accent
+        title.TextColor3 = Theme.Text
+    end
+
+    -- ===== Config =====
+    function self:SaveConfig()
+        if writefile then
+            writefile(self.ConfigName..".json", HttpService:JSONEncode(Configs[self.ConfigName]))
+        end
+    end
+
+    function self:LoadConfig()
+        if readfile and isfile and isfile(self.ConfigName..".json") then
+            Configs[self.ConfigName] = HttpService:JSONDecode(readfile(self.ConfigName..".json"))
+        end
+    end
+
+    -- ===== Tab =====
+    function self:CreateTab(name)
+        local Tab = {}
+
+        -- Tab Button
+        local btn = Instance.new("TextButton", side)
         btn.Size = UDim2.fromOffset(120,36)
         btn.Text = name
         btn.Font = Enum.Font.GothamBold
@@ -8,7 +106,8 @@ side)
         btn.AutoButtonColor = false
         Instance.new("UICorner", btn).CornerRadius = UDim.new(0,10)
 
-        local frame = Instance.new("Frame", contentHolder)
+        -- Frame
+        local frame = Instance.new("Frame", content)
         frame.Size = UDim2.fromScale(1,1)
         frame.BackgroundTransparency = 1
         frame.Visible = false
@@ -17,8 +116,8 @@ side)
         list.Padding = UDim.new(0,12)
 
         btn.MouseButton1Click:Connect(function()
-            for _,v in pairs(self._tabs) do
-                v.Frame.Visible = false
+            for _,t in ipairs(self._tabs) do
+                t.Frame.Visible = false
             end
             frame.Visible = true
         end)
@@ -34,6 +133,7 @@ side)
             b.TextSize = 15
             b.TextColor3 = Theme.Text
             b.BackgroundColor3 = Theme.Card
+            b.AutoButtonColor = false
             Instance.new("UICorner", b).CornerRadius = UDim.new(0,12)
             b.MouseButton1Click:Connect(callback)
         end
@@ -73,6 +173,8 @@ side)
             local click = Instance.new("TextButton", card)
             click.Size = UDim2.fromScale(1,1)
             click.BackgroundTransparency = 1
+            click.Text = ""
+            click.AutoButtonColor = false
 
             click.MouseButton1Click:Connect(function()
                 state = not state
@@ -82,19 +184,20 @@ side)
             end)
         end
 
-        -- ===== Dropdown =====
-        function Tab:AddDropdown(text, list, callback)
-            local btn = Instance.new("TextButton", frame)
-            btn.Size = UDim2.fromOffset(450,52)
-            btn.Text = text
-            btn.Font = Enum.Font.Gotham
-            btn.TextSize = 14
-            btn.TextColor3 = Theme.Text
-            btn.BackgroundColor3 = Theme.Card
-            Instance.new("UICorner", btn).CornerRadius = UDim.new(0,12)
+        -- ===== Dropdown（簡易）=====
+        function Tab:AddDropdown(text, options, callback)
+            local b = Instance.new("TextButton", frame)
+            b.Size = UDim2.fromOffset(450,52)
+            b.Text = text
+            b.Font = Enum.Font.Gotham
+            b.TextSize = 14
+            b.TextColor3 = Theme.Text
+            b.BackgroundColor3 = Theme.Card
+            b.AutoButtonColor = false
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0,12)
 
-            btn.MouseButton1Click:Connect(function()
-                callback(list[1])
+            b.MouseButton1Click:Connect(function()
+                callback(options[1])
             end)
         end
 
@@ -128,7 +231,10 @@ side)
 
             bar.InputBegan:Connect(function(i)
                 if i.UserInputType == Enum.UserInputType.MouseButton1 then
-                    local x = math.clamp((i.Position.X - bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+                    local x = math.clamp(
+                        (i.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X,
+                        0,1
+                    )
                     value = math.floor(min + (max-min)*x)
                     Configs[self.ConfigName][text] = value
                     fill.Size = UDim2.fromScale(x,1)
